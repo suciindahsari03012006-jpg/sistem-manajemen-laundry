@@ -58,3 +58,7 @@ git status
 ```
 
 Perintah tersebut digunakan untuk memeriksa branch, riwayat commit, tag, dan kondisi repository.
+
+### Implementasi Audit Log
+
+Fitur Audit Log digunakan untuk mencatat aktivitas sistem, seperti alamat IP, endpoint, dan status respons. Implementasi menggunakan interface `ILogTracker` dan class `MemoryLogTracker` untuk mengelola pencatatan serta menghitung frekuensi status.
