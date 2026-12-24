@@ -10,6 +10,7 @@ from business_logic.solid import (
     ReportService,
     TextReport,
     DetailedReport,
+    SummaryReport,
     CsvExporter,
     JsonExporter,
     ExportService

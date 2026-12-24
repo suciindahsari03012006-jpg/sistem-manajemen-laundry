@@ -24,19 +24,33 @@ class IDataExporter(ABC):
 # =================================
 
 class TextReport(IReportGenerator):
-    # Bertugas membuat laporan berbentuk teks.
     def generate(self, rows):
         return f"Laporan berisi {len(rows)} data."
 
 
 class DetailedReport(IReportGenerator):
-    # Bertugas membuat laporan yang lebih terperinci.
     def generate(self, rows):
         return f"Total data laporan: {len(rows)}."
 
 
+# =================================
+# 3. OCP - Open Closed Principle
+# =================================
+
+class SummaryReport(IReportGenerator):
+    # Implementasi baru tanpa mengubah ReportService.
+    def generate(self, rows):
+        return {
+            "total_data": len(rows),
+            "status": "Laporan berhasil dibuat"
+        }
+
+
+# =================================
+# 4. IMPLEMENTASI EXPORTER
+# =================================
+
 class CsvExporter(IDataExporter):
-    # Bertugas mengekspor data ke format CSV.
     def export(self, rows):
         return "\n".join(
             ",".join(map(str, row))
@@ -45,24 +59,8 @@ class CsvExporter(IDataExporter):
 
 
 class JsonExporter(IDataExporter):
-    # Bertugas mengekspor data ke format JSON.
     def export(self, rows):
         return json.dumps(rows, default=str)
-
-
-# =================================
-# 3. OCP - Open Closed Principle
-# =================================
-# Jenis laporan baru bisa ditambahkan
-# tanpa mengubah ReportService.
-
-
-# =================================
-# 4. LSP - Liskov Substitution
-# =================================
-# TextReport dan DetailedReport
-# bisa saling menggantikan karena
-# menggunakan interface yang sama.
 
 
 # =================================

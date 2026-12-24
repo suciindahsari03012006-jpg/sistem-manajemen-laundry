@@ -1,6 +1,6 @@
 
 from uuid import uuid4
-
+from retry_fallback.service import call_with_retry
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
@@ -859,8 +859,17 @@ def audit(db: Session = Depends(get_db)):
     response_model=GradingSummary
 )
 def evaluate_order(payload: dict):
-    return ai_evaluator.evaluate(payload)
+    result = call_with_retry(
+        service_name="ai_evaluator",
+        operation=lambda: ai_evaluator.evaluate(payload),
+        fallback=lambda: {
+            "grade": "C",
+            "similarity_score": 0.5,
+            "notes": "Evaluasi menggunakan fallback karena layanan utama mengalami gangguan."
+        }
+    )
 
+    return result["data"]
 
 # =========================================
 # CLIENT SIDE RENDERING (CSR)
