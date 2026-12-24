@@ -1,7 +1,6 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
 from retry_fallback.service import call_with_retry
 
 from fastapi import FastAPI, Depends, Request
@@ -25,6 +24,9 @@ from schemas.contracts import GradingSummary
 from audit_log.tracker import tracker, LogEntry
 from ai_evaluator.service import AIEvaluatorService
 from presentation.routes import router as layered_router
+
+load_dotenv()
+
 
 # =========================================
 # DATABASE DAN APLIKASI
@@ -52,6 +54,8 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # Menghubungkan Layered Architecture.
 app.include_router(layered_router)
+
+ai_evaluator = AIEvaluatorService()
 
 
 # =========================================
