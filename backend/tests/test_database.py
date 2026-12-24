@@ -1,8 +1,6 @@
-
-import os
 import pytest
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +22,17 @@ test_engine = create_engine(
     test_url,
     pool_pre_ping=True
 )
+
+# Aktifkan pemeriksaan foreign key untuk SQLite
+if test_engine.dialect.name == "sqlite":
+    @event.listens_for(test_engine, "connect")
+    def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+# Buat tabel otomatis khusus database pengujian
+Base.metadata.create_all(bind=test_engine)
 
 TestingSession = sessionmaker(
     bind=test_engine,
