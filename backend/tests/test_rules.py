@@ -136,11 +136,14 @@ def test_lsp_report_implementations():
 
 # OCP: Menambahkan implementasi laporan baru
 def test_ocp_can_add_new_report():
-    service = ReportService(DetailedReport())
+    service = ReportService(SummaryReport())
 
     result = service.create([["Andi"], ["Budi"]])
 
-    assert result == "Total data laporan: 2."
+    assert result == {
+        "total_data": 2,
+        "status": "Laporan berhasil dibuat"
+    }
 
 
 # ISP: Dua interface ekspor digunakan sesuai kebutuhan

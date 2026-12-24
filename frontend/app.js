@@ -782,25 +782,36 @@ function resetServiceForm() {
 // =====================================
 
 function connectWebSocket() {
+    // Mencegah koneksi ganda
+    if (socket && (
+        socket.readyState === WebSocket.OPEN ||
+        socket.readyState === WebSocket.CONNECTING
+    )) {
+        return;
+    }
+
     try {
         socket = new WebSocket(WS_URL);
 
+        // Ketika berhasil terhubung
         socket.onopen = () => {
             console.log('WebSocket terhubung.');
+            renderMonitoring();
         };
 
+        // Ketika menerima pesan dari server
         socket.onmessage = event => {
             try {
                 const data = JSON.parse(event.data);
 
-                // Membaca jumlah pengguna dari server
+                // Memperbarui jumlah pengguna online
                 if (data.count !== undefined) {
                     onlineCount = Number(data.count);
                 } else if (data.online !== undefined) {
                     onlineCount = Number(data.online);
                 }
 
-                // Menyimpan aktivitas server
+                // Menyimpan riwayat pesan
                 monitoringMessages.unshift(data);
 
                 if (monitoringMessages.length > 30) {
@@ -814,85 +825,286 @@ function connectWebSocket() {
             }
         };
 
+        // Ketika koneksi terputus
         socket.onclose = () => {
             console.log('WebSocket terputus.');
+            renderMonitoring();
         };
 
+        // Ketika terjadi kesalahan koneksi
         socket.onerror = error => {
             console.error('WebSocket mengalami kesalahan:', error);
+            renderMonitoring();
         };
 
     } catch (e) {
         console.error('Gagal menghubungkan WebSocket:', e);
+        renderMonitoring();
     }
 }
 
 
-async function monitoring() {
-    app.innerHTML = `
-        <section class="panel">
-            <h2>Monitoring Real-Time</h2>
-            <p>Jumlah pengguna online:
-                <strong id="online-count">${onlineCount}</strong>
-            </p>
-        </section>
-
-        <section class="panel">
-            <h2>Aktivitas Server</h2>
-            <div id="monitoring-messages">
-                Menunggu data dari server...
-            </div>
-        </section>
-    `;
-
-    renderMonitoring();
-}
-
+// Menampilkan data monitoring
 function renderMonitoring() {
+    const status = document.getElementById('monitoring-status');
     const count = document.getElementById('online-count');
-    const container = document.getElementById('monitoring-messages');
+    const messages = document.getElementById('monitoring-messages');
+
+    if (status) {
+        status.textContent =
+            socket && socket.readyState === WebSocket.OPEN
+                ? 'Terhubung'
+                : socket && socket.readyState === WebSocket.CONNECTING
+                    ? 'Menghubungkan...'
+                    : 'Tidak terhubung';
+    }
 
     if (count) {
         count.textContent = onlineCount;
     }
 
-    if (!container) return;
+    if (!messages) return;
 
     if (monitoringMessages.length === 0) {
-        container.textContent = 'Menunggu data dari server...';
+        messages.innerHTML = '<li>Menunggu data dari server...</li>';
         return;
     }
 
-    container.innerHTML = monitoringMessages.map(item => `
-        <p>
-            ${escapeHTML(item.time || '')}
+    messages.innerHTML = monitoringMessages.map(item => `
+        <li>
+            [${escapeHTML(item.time || '-')}]
             ${escapeHTML(item.message || JSON.stringify(item))}
-        </p>
+            ${item.count !== undefined
+                ? '(Online: ' + escapeHTML(item.count) + ')'
+                : ''}
+        </li>
     `).join('');
 }
 
+
+// Halaman monitoring
+function monitoring() {
+    app.innerHTML = `
+        <section class="panel">
+            <h2>Monitoring Real-Time</h2>
+
+            <p>Status koneksi:
+                <strong id="monitoring-status">
+                    Menghubungkan...
+                </strong>
+            </p>
+
+            <h3>Pengguna Online</h3>
+            <div class="metric" id="online-count">
+                ${onlineCount}
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Aktivitas Server</h2>
+            <ul id="monitoring-messages">
+                <li>Menunggu data dari server...</li>
+            </ul>
+        </section>
+    `;
+
+    connectWebSocket();
+    renderMonitoring();
+}
 
 // =====================================
 // NAVIGASI MENU
 // =====================================
 
-const pages = {
-    dashboard,
-    customers,
-    orders,
-    services,
-    monitoring
-};
-
-document.querySelectorAll('[data-page]').forEach(button => {
+document.querySelectorAll('nav button[data-page]').forEach(button => {
     button.addEventListener('click', () => {
-        const page = button.dataset.page;
+        const pages = {
+            dashboard: dashboard,
+            customers: customers,
+            orders: orders,
+            services: services,
+            monitoring: monitoring
+        };
 
-        if (pages[page]) {
-            pages[page]();
+        const selectedPage = pages[button.dataset.page];
+
+        if (selectedPage) {
+            selectedPage();
         }
     });
 });
 
-connectWebSocket();
+// Menampilkan dashboard saat aplikasi dibuka
 dashboard();
+
+// =====================================
+// PELENGKAP FUNGSI PELANGGAN
+// =====================================
+
+function resetCustomerForm() {
+    editingCustomerId = null;
+
+    const form = document.getElementById('customer-form');
+    if (form) form.reset();
+
+    const title = document.getElementById('customer-form-title');
+    const submit = document.getElementById('customer-submit');
+    const cancel = document.getElementById('customer-cancel');
+
+    if (title) title.textContent = 'Tambah Pelanggan';
+    if (submit) submit.textContent = 'Simpan';
+    if (cancel) cancel.style.display = 'none';
+}
+
+async function showCustomerDetail(id) {
+    const panel = document.getElementById('customer-detail');
+    const content = document.getElementById('customer-detail-content');
+
+    if (!panel || !content) return;
+
+    panel.style.display = 'block';
+    content.textContent = 'Memuat detail pelanggan...';
+
+    try {
+        const x = await request(`/api/customers/${id}`);
+
+        content.innerHTML = `
+            <p><strong>ID:</strong> ${escapeHTML(x.id)}</p>
+            <p><strong>Nama:</strong> ${escapeHTML(x.name)}</p>
+            <p><strong>Telepon:</strong> ${escapeHTML(x.phone)}</p>
+            <p><strong>Alamat:</strong> ${escapeHTML(x.address || '-')}</p>
+        `;
+    } catch (e) {
+        content.textContent = 'Gagal memuat detail: ' + e.message;
+    }
+}
+
+async function editCustomer(id) {
+    try {
+        const x = await request(`/api/customers/${id}`);
+
+        editingCustomerId = x.id;
+
+        const form = document.getElementById('customer-form');
+        form.elements.name.value = x.name;
+        form.elements.phone.value = x.phone;
+        form.elements.address.value = x.address || '';
+
+        document.getElementById('customer-form-title').textContent =
+            'Edit Pelanggan';
+
+        document.getElementById('customer-submit').textContent =
+            'Simpan Perubahan';
+
+        document.getElementById('customer-cancel').style.display =
+            'inline-block';
+
+        form.scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+        alert('Gagal mengambil pelanggan: ' + e.message);
+    }
+}
+
+async function deleteCustomer(id) {
+    if (!confirm('Yakin ingin menghapus pelanggan ini?')) return;
+
+    try {
+        await request(`/api/customers/${id}`, { method: 'DELETE' });
+        await loadCustomers();
+        alert('Pelanggan berhasil dihapus.');
+    } catch (e) {
+        alert('Gagal menghapus pelanggan: ' + e.message);
+    }
+}
+
+async function editOrder(id) {
+    try {
+        const x = await request(`/api/orders/${id}`);
+
+        await loadOrderOptions();
+
+        editingOrderId = x.id;
+
+        const form = document.getElementById('order-form');
+
+        form.elements.customer_id.value = x.customer_id;
+        form.elements.service_id.value = x.service_id;
+        form.elements.weight_kg.value = x.weight_kg;
+
+        document.getElementById('order-form-title').textContent =
+            'Edit Pesanan';
+
+        document.getElementById('order-submit').textContent =
+            'Simpan Perubahan';
+
+        document.getElementById('order-cancel').style.display =
+            'inline-block';
+
+        form.scrollIntoView({ behavior: 'smooth' });
+
+    } catch (e) {
+        alert('Gagal mengambil pesanan: ' + e.message);
+    }
+}
+
+// =====================================
+// FUNGSI UBAH STATUS PESANAN
+// =====================================
+
+async function changeOrderStatus(id) {
+    const statuses = [
+        'diterima',
+        'dicuci',
+        'dikeringkan',
+        'disetrika',
+        'selesai',
+        'diambil'
+    ];
+
+    const status = prompt(
+        'Masukkan status baru:\n' + statuses.join(', ')
+    );
+
+    if (status === null) return;
+
+    const selectedStatus = status.trim().toLowerCase();
+
+    if (!statuses.includes(selectedStatus)) {
+        alert('Status tidak valid.');
+        return;
+    }
+
+    try {
+        await request(`/api/orders/${id}/status`, {
+            method: 'PUT',
+            body: JSON.stringify({ status: selectedStatus })
+        });
+
+        await loadOrders();
+        alert('Status pesanan berhasil diperbarui.');
+    } catch (e) {
+        alert('Gagal mengubah status: ' + e.message);
+    }
+}
+
+// =====================================
+// FUNGSI HAPUS PESANAN
+// =====================================
+
+async function deleteOrder(id) {
+    if (!confirm('Yakin ingin menghapus pesanan ini?')) {
+        return;
+    }
+
+    try {
+        await request(`/api/orders/${id}`, {
+            method: 'DELETE'
+        });
+
+        await loadOrders();
+
+        alert('Pesanan berhasil dihapus.');
+    } catch (e) {
+        alert('Gagal menghapus pesanan: ' + e.message);
+    }
+}

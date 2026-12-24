@@ -22,12 +22,12 @@ jobs:
           pip install ruff
 
       - name: Lint
-  run: ruff check backend --select E4,E7,E9,F --ignore F401
-
-      - name: Build check
-        run: python -m compileall -q backend
+        run: ruff check backend --select E4,E7,E9,F --ignore F401
 
       - name: Run tests
         run: |
           cd backend
           pytest -v
+
+      - name: Build check
+        run: python -m compileall -q backend

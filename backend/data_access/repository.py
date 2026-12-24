@@ -32,8 +32,22 @@ class LaundryRepository:
     def customer(self, customer_id):
         return self.db.get(Customer, customer_id)
 
+    def customer_by_phone(self, phone):
+        return (
+            self.db.query(Customer)
+            .filter(Customer.phone == phone)
+            .first()
+        )
+
+    def orders_by_customer(self, customer_id):
+        return (
+            self.db.query(Order)
+            .filter(Order.customer_id == customer_id)
+            .all()
+        )
+
     def add_customer(self, data):
-        obj = Customer(**data.model_dump())
+        obj = Customer(**data)
         return self._save(obj)
 
     def update_customer(self, customer_id, data):
@@ -42,7 +56,12 @@ class LaundryRepository:
         if obj is None:
             return None
 
-        for key, value in data.model_dump().items():
+        update_data = (
+            data if isinstance(data, dict)
+            else data.model_dump(exclude_unset=True)
+        )
+
+        for key, value in update_data.items():
             setattr(obj, key, value)
 
         return self._save(obj)
@@ -71,8 +90,22 @@ class LaundryRepository:
     def service(self, service_id):
         return self.db.get(LaundryServiceModel, service_id)
 
+    def service_by_name(self, name):
+        return (
+            self.db.query(LaundryServiceModel)
+            .filter(LaundryServiceModel.name == name)
+            .first()
+        )
+
+    def orders_by_service(self, service_id):
+        return (
+            self.db.query(Order)
+            .filter(Order.service_id == service_id)
+            .all()
+        )
+
     def add_service(self, data):
-        obj = LaundryServiceModel(**data.model_dump())
+        obj = LaundryServiceModel(**data)
         return self._save(obj)
 
     def update_service(self, service_id, data):
@@ -81,7 +114,12 @@ class LaundryRepository:
         if obj is None:
             return None
 
-        for key, value in data.model_dump().items():
+        update_data = (
+            data if isinstance(data, dict)
+            else data.model_dump(exclude_unset=True)
+        )
+
+        for key, value in update_data.items():
             setattr(obj, key, value)
 
         return self._save(obj)
@@ -122,8 +160,8 @@ class LaundryRepository:
             .first()
         )
 
-    def add_order(self, **values):
-        obj = Order(**values)
+    def add_order(self, data):
+        obj = Order(**data)
         return self._save(obj)
 
     def update_order(self, order_id, data):
@@ -132,9 +170,12 @@ class LaundryRepository:
         if obj is None:
             return None
 
-        for key, value in data.model_dump(
-            exclude_unset=True
-        ).items():
+        update_data = (
+            data if isinstance(data, dict)
+            else data.model_dump(exclude_unset=True)
+        )
+
+        for key, value in update_data.items():
             setattr(obj, key, value)
 
         return self._save(obj)
@@ -165,7 +206,12 @@ class LaundryRepository:
         )
 
     def payment(self, payment_id):
-        return self.db.get(Payment, payment_id)
+        return (
+            self.db.query(Payment)
+            .options(joinedload(Payment.order))
+            .filter(Payment.id == payment_id)
+            .first()
+        )
 
     def payments_by_order(self, order_id):
         return (
@@ -175,13 +221,8 @@ class LaundryRepository:
             .all()
         )
 
-    def add_payment(self, order_id, data):
-        obj = Payment(
-            order_id=order_id,
-            amount=data.amount,
-            method=data.method,
-            payment_status="lunas"
-        )
+    def add_payment(self, data):
+        obj = Payment(**data)
         return self._save(obj)
 
     def update_payment(self, payment_id, data):
@@ -190,9 +231,12 @@ class LaundryRepository:
         if obj is None:
             return None
 
-        update_data = data.model_dump(
-            exclude_unset=True,
-            exclude_none=True
+        update_data = (
+            data if isinstance(data, dict)
+            else data.model_dump(
+                exclude_unset=True,
+                exclude_none=True
+            )
         )
 
         for key, value in update_data.items():
@@ -215,10 +259,14 @@ class LaundryRepository:
     # =================================
 
     def _save(self, obj):
-        self.db.add(obj)
-        self._commit()
-        self.db.refresh(obj)
-        return obj
+        try:
+            self.db.add(obj)
+            self.db.commit()
+            self.db.refresh(obj)
+            return obj
+        except Exception:
+            self.db.rollback()
+            raise
 
     def _commit(self):
         try:
